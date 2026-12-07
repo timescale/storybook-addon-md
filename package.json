@@ -1,6 +1,6 @@
 {
   "name": "@tigerdata/storybook-addon-md",
-  "version": "0.12.0",
+  "version": "1.0.0",
   "description": "Discover ordinary Markdown and render it in Storybook Docs.",
   "keywords": [
     "docs",
