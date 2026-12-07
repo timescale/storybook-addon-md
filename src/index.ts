@@ -1,3 +1,8 @@
+import type { SchemaOption } from './schema.js';
+
+export type { FrontmatterSchema, SchemaOption, SchemaRule } from './schema.js';
+export type { StandardSchemaV1 } from './types.js';
+
 export interface LinkOptions {
   documents?: boolean;
   repository?: string;
@@ -19,4 +24,5 @@ export interface MarkdownOptions {
   presentation?: string;
   links?: LinkOptions;
   sitemap?: boolean | SitemapOptions;
+  schema?: SchemaOption;
 }
