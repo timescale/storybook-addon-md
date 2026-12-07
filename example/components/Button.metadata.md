@@ -1,7 +1,8 @@
 ---
 tags: [Actions]
 component: Button
-category: Actions
+category: Components
+subcategory: Actions
 status: Stable
 ---
 

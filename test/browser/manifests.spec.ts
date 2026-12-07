@@ -17,6 +17,10 @@ for (const [mode, port] of [
     const shared = await readFile('example/docs/Shared.md', 'utf8');
 
     expect(docs.docs['guides-introduction--reference'].content).toBe(introduction);
+    expect(docs.docs['guides-sitemap--reference'].content).toContain('# Sitemap');
+    expect(docs.docs['guides-sitemap--reference'].content).toContain(
+      '- [Button](?path=/docs/components-button--reference) (Stable)',
+    );
     expect(components['components-button'].docs['components-button--reference'].content).toBe(
       `${button}\n\n${shared}`,
     );

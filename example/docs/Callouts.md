@@ -1,6 +1,8 @@
 ---
 title: Guides/Callouts
 tags: [Guide]
+category: Guides
+subcategory: Authoring
 ---
 
 ## Callouts

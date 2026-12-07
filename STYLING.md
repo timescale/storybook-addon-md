@@ -120,7 +120,7 @@ Set `stylesheet: '.storybook/markdown.css'` in the addon options, then define yo
 
 Shared tokens cover accent, borders, radius, and spacing. Element variables cover the page layout, typography, links, quotes, callouts, code, tables, images, and chips. They inherit from your theme container, and default text and link colors follow the active Docs theme. See the [reference](#css-variable-reference) for the complete list.
 
-Use ordinary CSS for other properties. `.storybook-addon-md` wraps Markdown content, including custom renderer output; titles, props, and examples sit outside it. Other stable selectors are `.storybook-addon-md-page`, `.storybook-addon-md-title`, `.storybook-addon-md-tags`, and `.storybook-addon-md-tag`.
+Use ordinary CSS for other properties. `.storybook-addon-md` wraps Markdown content, including custom renderer output; titles, props, and examples sit outside it. Other stable selectors are `.storybook-addon-md-page`, `.storybook-addon-md-title`, `.storybook-addon-md-tags`, `.storybook-addon-md-tag`, `.storybook-addon-md-sitemap`, `.storybook-addon-md-sitemap-group`, `.storybook-addon-md-sitemap-list`, `.storybook-addon-md-sitemap-item`, and `.storybook-addon-md-sitemap-description`.
 
 The stylesheet is global to the preview, so scope selectors and account for Storybook’s specificity. For example, use `.sbdocs-content .storybook-addon-md h2` when overriding its heading rules. Vite handles CSS edits, imports, and relative `url()` assets.
 
@@ -189,11 +189,19 @@ For live system-preference switching, follow the example’s [Docs container] an
 
 ### Custom Layouts and Renderers
 
-Set `presentation: '.storybook/markdown-presentation.tsx'` and export either or both components:
+Set `presentation: '.storybook/markdown-presentation.tsx'` and export any combination of `Layout`, `MarkdownRenderer`, and `Sitemap`:
 
 ```tsx
-import { DefaultLayout, DefaultMarkdownRenderer } from '@tigerdata/storybook-addon-md/runtime';
-import type { LayoutProps, MarkdownDocument } from '@tigerdata/storybook-addon-md/runtime';
+import {
+  DefaultLayout,
+  DefaultMarkdownRenderer,
+  DefaultSitemap,
+} from '@tigerdata/storybook-addon-md/runtime';
+import type {
+  LayoutProps,
+  MarkdownDocument,
+  SitemapProps,
+} from '@tigerdata/storybook-addon-md/runtime';
 
 export function Layout(props: LayoutProps) {
   return <DefaultLayout {...props} />;
@@ -201,6 +209,10 @@ export function Layout(props: LayoutProps) {
 
 export function MarkdownRenderer(document: MarkdownDocument) {
   return <DefaultMarkdownRenderer {...document} />;
+}
+
+export function Sitemap(props: SitemapProps) {
+  return <DefaultSitemap {...props} />;
 }
 ```
 
@@ -221,6 +233,8 @@ export function MarkdownRenderer({ markdown }: MarkdownDocument) {
 Callouts are rendered by `DefaultMarkdownRenderer`. A custom `MarkdownRenderer` receives them as ordinary blockquotes whose first line is the `[!NOTE]` marker, serialized as `\[!NOTE]` so that renderers treat the brackets as text. Render callouts yourself or delegate to `DefaultMarkdownRenderer`. Custom layouts are unaffected because callouts are part of `children`.
 
 `Layout` receives `{ documents, title, attached, children, examples, heading, tagFields }`. A standalone leading H1 is extracted in the default pipeline and supplied as the rendered `heading` node; render it instead of your fallback title. The remaining Markdown is supplied through `children`, while source files and manifests stay intact. `tagFields` lists configured metadata fields for tag display. Render `children` and `examples` to keep documentation and native example/props blocks. `examples` is `null` for standalone pages. `title` contains the standalone sidebar title and is empty for attached pages; `DefaultLayout` uses Storybook’s `Title` block for those.
+
+`Sitemap` receives `{ sitemap }`, where `sitemap` contains `{ title, groups, uncategorized? }`. Each group exposes `{ label, field, items, groups }` recursively, and each item exposes `{ title, href?, source, attached, description?, status?, tags, metadata }`. Reuse `Anchor` when rendering `item.href` so Storybook manager navigation works as usual.
 
 Customization paths are relative to the project folder and must stay inside it. Missing files produce source-specific errors. Styling and presentation are independent options.
 

@@ -150,16 +150,17 @@ Invalid frontmatter, missing or ambiguous story references, and missing local as
 
 ## Configuration
 
-| Option         | Default                        | Purpose                                                         |
-| -------------- | ------------------------------ | --------------------------------------------------------------- |
-| `patterns`     | Required                       | Markdown globs; prefix with `!` to exclude files.               |
-| `root`         | `..`                           | Project folder, resolved from the Storybook config directory.   |
-| `generatedDir` | `storybook-markdown-generated` | Disposable output folder under the working directory.           |
-| `stylesheet`   | None                           | Custom stylesheet path.                                         |
-| `manifests`    | `false`                        | Include original Markdown in Storybook documentation manifests. |
-| `tagFields`    | `[]`                           | Additional frontmatter fields displayed as tags.                |
-| `presentation` | None                           | Module exporting `Layout` and/or `MarkdownRenderer`.            |
-| `links`        | None                           | Rewrite relative links to Docs pages and repository files.      |
+| Option         | Default                        | Purpose                                                          |
+| -------------- | ------------------------------ | ---------------------------------------------------------------- |
+| `patterns`     | Required                       | Markdown globs; prefix with `!` to exclude files.                |
+| `root`         | `..`                           | Project folder, resolved from the Storybook config directory.    |
+| `generatedDir` | `storybook-markdown-generated` | Disposable output folder under the working directory.            |
+| `stylesheet`   | None                           | Custom stylesheet path.                                          |
+| `manifests`    | `false`                        | Include original Markdown in Storybook documentation manifests.  |
+| `tagFields`    | `[]`                           | Additional frontmatter fields displayed as tags.                 |
+| `presentation` | None                           | Module exporting `Layout`, `MarkdownRenderer`, and/or `Sitemap`. |
+| `links`        | None                           | Rewrite relative links to Docs pages and repository files.       |
+| `sitemap`      | None                           | Generate a Docs sitemap page grouped by frontmatter fields.      |
 
 Globs and customization paths start from your project folder (the parent of `.storybook` by default). Keep the config and local files inside that folder. Restart Storybook after changing options.
 
@@ -186,6 +187,32 @@ const config: StorybookConfig = {
 ```
 
 `tagFields` adds string values and string array items from those fields to the existing tags. Missing fields, blank strings, and non-string values are ignored. Labels are deduplicated by exact value across documents, tags, configured fields, and status; status takes precedence and retains its original `data-status`. Metadata is not modified. Consumers can remove adapters that only copied these fields into `tags`.
+
+### Sitemap
+
+Set `sitemap: true` or pass an options object to generate a Storybook Docs page that lists every discovered Markdown page (standalone and attached) grouped by frontmatter fields:
+
+```ts
+{
+  name: '@tigerdata/storybook-addon-md',
+  options: {
+    patterns: ['src/**/*.md', 'docs/**/*.md'],
+    tagFields: ['category', 'subcategory'],
+    sitemap: {
+      title: 'Guides/Sitemap',
+      uncategorized: 'Uncategorized',
+    },
+  },
+}
+```
+
+| Field           | Default                                   | Behavior                                                                              |
+| --------------- | ----------------------------------------- | ------------------------------------------------------------------------------------- |
+| `title`         | `'Sitemap'`                               | Sidebar location for the generated sitemap page.                                      |
+| `groupBy`       | `tagFields` if non-empty, else `['tags']` | Ordered list of lowercase frontmatter field names that define nested grouping levels. |
+| `uncategorized` | `'Uncategorized'`                         | Label for pages missing the top-level grouping field, or `false` to omit them.        |
+
+Fields in `groupBy` nest in order. A page that sets a parent field but omits a deeper field appears directly under its deepest matching group; a page with multiple values for a field appears under each matching group. Groups and items sort alphabetically. Each item links to its Storybook Docs page, shows its `status` chip when set, and includes its `description` summary. Attached pages whose story file has no explicit CSF `title` render as plain text. When `manifests: true` is enabled, the sitemap entry in `/manifests/docs.json` contains a generated Markdown overview. Export `Sitemap` from your `presentation` module to replace the default rendering.
 
 ### Relative links
 

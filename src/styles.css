@@ -239,3 +239,11 @@
   font-weight: 500;
   line-height: 1.5;
 }
+
+.sbdocs-content .storybook-addon-md-sitemap-item .storybook-addon-md-tag {
+  margin-inline-start: 0.5rem;
+}
+
+.sbdocs-content .storybook-addon-md-sitemap-description {
+  margin: 0.25rem 0 0;
+}

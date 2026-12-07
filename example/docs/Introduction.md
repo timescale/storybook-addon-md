@@ -1,6 +1,8 @@
 ---
 tags: [Guide, Getting started]
 title: Guides/Introduction
+category: Guides
+subcategory: Getting started
 ---
 
 ## Ordinary Markdown, inside Storybook
