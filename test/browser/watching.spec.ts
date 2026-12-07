@@ -239,3 +239,35 @@ test('development: sitemap updates live when frontmatter tags change', async ({ 
     await rm(file, { force: true });
   }
 });
+
+test('development: frontmatter schema errors are visible and recover after correction', async ({
+  page,
+}) => {
+  const file = 'example/components/Button.metadata.md';
+  const original = await readFile(file, 'utf8');
+
+  try {
+    await page.goto('http://localhost:16006/iframe.html?id=components-button--docs&viewMode=docs', {
+      waitUntil: 'domcontentloaded',
+    });
+
+    await expect(page.getByRole('heading', { name: /Overview$/ })).toBeVisible();
+
+    await writeFile(file, original.replace('status: Stable', 'status: Draft'));
+
+    await expect(
+      page
+        .locator('vite-error-overlay')
+        .filter({ hasText: 'frontmatter schema validation failed' })
+        .or(page.getByRole('heading', { name: /frontmatter schema validation failed/ }))
+        .first(),
+    ).toBeVisible();
+
+    await writeFile(file, original);
+
+    await expect(page.getByRole('heading', { name: /Overview$/ })).toBeVisible();
+    await expect(page.locator('vite-error-overlay')).toHaveCount(0);
+  } finally {
+    await writeFile(file, original);
+  }
+});

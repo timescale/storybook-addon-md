@@ -9,6 +9,7 @@ import picomatch from 'picomatch';
 import { updateManifests } from './manifest.js';
 import { generate, writeChanged } from './generator.js';
 import { fail, patternRoot, slash } from './content.js';
+import { validateSchemaOption } from './schema.js';
 
 type PresetOptions = MarkdownOptions & {
   configDir: string;
@@ -99,6 +100,8 @@ function settings(options: PresetOptions) {
     );
   }
 
+  const schema = validateSchemaOption(options.schema, configDir);
+
   return {
     root,
     output: path.join(
@@ -114,6 +117,7 @@ function settings(options: PresetOptions) {
       ? { documents: links.documents ?? true, repository: links.repository?.replace(/\/+$/, '') }
       : undefined,
     sitemap,
+    schema,
   };
 }
 
