@@ -1,5 +1,5 @@
 import type { StorybookConfig } from '@storybook/react-vite';
-import type { MarkdownOptions } from '@tigerdata/storybook-addon-md';
+import markdown from '@tigerdata/storybook-addon-md';
 import base, { markdownOptions } from '../.storybook/main';
 
 const config: StorybookConfig = {
@@ -9,10 +9,7 @@ const config: StorybookConfig = {
   addons: [
     '@storybook/addon-docs',
     '@storybook/addon-mcp',
-    {
-      name: '@tigerdata/storybook-addon-md',
-      options: { ...markdownOptions, manifests: true } satisfies MarkdownOptions,
-    },
+    markdown({ ...markdownOptions, manifests: true }),
   ],
 };
 

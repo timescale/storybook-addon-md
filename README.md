@@ -26,25 +26,23 @@ Add the addon after `@storybook/addon-docs` in `.storybook/main.ts`:
 
 ```ts
 import type { StorybookConfig } from '@storybook/react-vite';
+import markdown from '@tigerdata/storybook-addon-md';
 
 const config: StorybookConfig = {
   framework: '@storybook/react-vite',
   stories: ['../src/**/*.stories.@(ts|tsx|js|jsx)'],
   addons: [
     '@storybook/addon-docs',
-    {
-      name: '@tigerdata/storybook-addon-md',
-      options: {
-        patterns: ['src/**/*.md', 'docs/**/*.md', '!docs/private/**'],
-      },
-    },
+    markdown({
+      patterns: ['src/**/*.md', 'docs/**/*.md', '!docs/private/**'],
+    }),
   ],
 };
 
 export default config;
 ```
 
-Keep Markdown globs in the addon’s `patterns` and story globs in Storybook’s `stories`. Add `storybook-markdown-generated/` to `.gitignore`.
+You can also pass the plain `{ name: '@tigerdata/storybook-addon-md', options }` object directly if you prefer. Keep Markdown globs in the addon’s `patterns` and story globs in Storybook’s `stories`. Add `storybook-markdown-generated/` to `.gitignore`.
 
 ## Write documentation
 
@@ -170,19 +168,18 @@ Globs and customization paths start from your project folder (the parent of `.st
 ### Docs names and metadata tags
 
 ```ts
+import markdown from '@tigerdata/storybook-addon-md';
+
 const config: StorybookConfig = {
   framework: '@storybook/react-vite',
   docs: { defaultName: 'Reference' },
   stories: ['../src/**/*.stories.@(ts|tsx|js|jsx)', '../docs/**/*.mdx'],
   addons: [
     '@storybook/addon-docs',
-    {
-      name: '@tigerdata/storybook-addon-md',
-      options: {
-        patterns: ['src/**/*.md', 'docs/**/*.md'],
-        tagFields: ['category', 'subcategory'],
-      },
-    },
+    markdown({
+      patterns: ['src/**/*.md', 'docs/**/*.md'],
+      tagFields: ['category', 'subcategory'],
+    }),
   ],
 };
 ```
@@ -194,17 +191,14 @@ const config: StorybookConfig = {
 Set `sitemap: true` or pass an options object to generate a Storybook Docs page that lists every discovered Markdown page (standalone and attached) grouped by frontmatter fields:
 
 ```ts
-{
-  name: '@tigerdata/storybook-addon-md',
-  options: {
-    patterns: ['src/**/*.md', 'docs/**/*.md'],
-    tagFields: ['category', 'subcategory'],
-    sitemap: {
-      title: 'Guides/Sitemap',
-      uncategorized: 'Uncategorized',
-    },
+markdown({
+  patterns: ['src/**/*.md', 'docs/**/*.md'],
+  tagFields: ['category', 'subcategory'],
+  sitemap: {
+    title: 'Guides/Sitemap',
+    uncategorized: 'Uncategorized',
   },
-}
+});
 ```
 
 | Field           | Default                                   | Behavior                                                                              |
@@ -220,16 +214,13 @@ Fields in `groupBy` nest in order. A page that sets a parent field but omits a d
 By default every relative link is bundled as an asset, so a link to another Markdown file opens its raw source. Set `links` to rewrite relative links instead:
 
 ```ts
-{
-  name: '@tigerdata/storybook-addon-md',
-  options: {
-    patterns: ['src/**/*.md', 'docs/**/*.md'],
-    links: {
-      documents: true,
-      repository: 'https://github.com/acme/design-system/blob/main',
-    },
+markdown({
+  patterns: ['src/**/*.md', 'docs/**/*.md'],
+  links: {
+    documents: true,
+    repository: 'https://github.com/acme/design-system/blob/main',
   },
-}
+});
 ```
 
 | Field        | Default | Behavior                                                                                                       |
@@ -246,6 +237,7 @@ Fragments and query strings are preserved. Attached documents link to their stor
 Set `schema` to validate parsed frontmatter with any [Standard Schema v1](https://standardschema.dev) validator (such as Zod, Valibot, or ArkType). Pass one schema for every discovered Markdown file, or an array of `{ match, schema }` rules to target specific paths:
 
 ```ts
+import markdown from '@tigerdata/storybook-addon-md';
 import { z } from 'zod';
 
 const componentSchema = z.object({
@@ -260,16 +252,13 @@ const guideSchema = z.object({
   description: z.string().min(1),
 });
 
-{
-  name: '@tigerdata/storybook-addon-md',
-  options: {
-    patterns: ['src/**/*.metadata.md', 'docs/**/*.md'],
-    schema: [
-      { match: 'src/**/*.metadata.md', schema: componentSchema },
-      { match: ['docs/**/*.md', '!docs/drafts/**'], schema: guideSchema },
-    ],
-  },
-}
+markdown({
+  patterns: ['src/**/*.metadata.md', 'docs/**/*.md'],
+  schema: [
+    { match: 'src/**/*.metadata.md', schema: componentSchema },
+    { match: ['docs/**/*.md', '!docs/drafts/**'], schema: guideSchema },
+  ],
+});
 ```
 
 Rules match against paths relative to `root` and support negative globs prefixed with `!`. Every matching rule runs in order, passing its output to the next rule. Files that match no rule skip schema validation. Schema transforms and defaults apply to the metadata used for sidebar titles, story associations, tags, sitemaps, and rendering; the original source in manifests stays unchanged. Built-in frontmatter checks (lowercase keys, `title`, `status`, `tags`, `stories`, and JSON-serializable values) still apply before and after schema validation.
@@ -316,13 +305,10 @@ const config: StorybookConfig = {
   addons: [
     '@storybook/addon-docs',
     '@storybook/addon-mcp',
-    {
-      name: '@tigerdata/storybook-addon-md',
-      options: {
-        patterns: ['src/**/*.md', 'docs/**/*.md'],
-        manifests: true,
-      },
-    },
+    markdown({
+      patterns: ['src/**/*.md', 'docs/**/*.md'],
+      manifests: true,
+    }),
   ],
 };
 ```

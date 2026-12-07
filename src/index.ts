@@ -26,3 +26,15 @@ export interface MarkdownOptions {
   sitemap?: boolean | SitemapOptions;
   schema?: SchemaOption;
 }
+
+export interface MarkdownAddonConfig {
+  name: '@tigerdata/storybook-addon-md';
+  options: MarkdownOptions;
+}
+
+export default function storybookAddonMd(options: MarkdownOptions): MarkdownAddonConfig {
+  return {
+    name: '@tigerdata/storybook-addon-md',
+    options,
+  };
+}
