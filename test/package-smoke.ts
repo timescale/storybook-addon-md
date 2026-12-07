@@ -108,6 +108,7 @@ try {
 
   for (const id of [
     'guides-introduction--reference',
+    'sitemap--reference',
     'components-button--reference',
     'components-toggle--reference',
   ]) {
@@ -125,6 +126,11 @@ try {
   assert.equal(
     staticDocs.docs['guides-introduction--reference'].content,
     await readFile(path.join(project, 'docs/Introduction.md'), 'utf8'),
+  );
+  assert(
+    staticDocs.docs['sitemap--reference'].content.includes(
+      '- [Button](?path=/docs/components-button--reference) (Stable)',
+    ),
   );
   assert.equal(
     staticComponents.components['components-button'].docs['components-button--reference'].content,

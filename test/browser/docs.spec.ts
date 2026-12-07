@@ -44,7 +44,7 @@ for (const [mode, port] of [
       ).size,
     ).toBe(1);
     await expect(page.getByRole('list', { name: 'Documentation tags' })).toHaveText(
-      'GuideGetting started',
+      'GuideGetting startedGuides',
     );
     await expect(page.locator('.storybook-addon-md-tag').first()).toHaveCSS(
       'border-radius',
@@ -183,6 +183,29 @@ for (const [mode, port] of [
 
     await expect(page.getByRole('checkbox', { name: 'Enable notifications' })).toBeChecked();
 
+    await open('sitemap--docs');
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Sitemap' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Components' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3, name: 'Actions' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Guides' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3, name: 'Authoring' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3, name: 'Getting started' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Uncategorized' })).toBeVisible();
+
+    await expect(page.getByRole('link', { name: 'Button' })).toHaveAttribute(
+      'href',
+      `http://localhost:${port}/?path=/docs/components-button--docs`,
+    );
+    await expect(page.getByRole('link', { name: 'Introduction' })).toHaveAttribute(
+      'href',
+      `http://localhost:${port}/?path=/docs/guides-introduction--docs`,
+    );
+    await expect(page.getByRole('link', { name: 'Toggle' })).toHaveAttribute(
+      'href',
+      `http://localhost:${port}/?path=/docs/components-toggle--docs`,
+    );
+
     expect(errors).toEqual([]);
   });
 
@@ -307,6 +330,25 @@ for (const [mode, port, suffix] of [
     await expect(page.locator('.sidebar-container [data-selected="true"]')).toContainText(
       /Docs|Reference/,
     );
+  });
+
+  test(`${mode}: sitemap links open the target Docs page in the manager`, async ({ page }) => {
+    await page.goto(`http://localhost:${port}/?path=/docs/sitemap--${suffix}`, {
+      waitUntil: 'domcontentloaded',
+    });
+
+    const preview = page.frameLocator('#storybook-preview-iframe');
+    const link = preview.getByRole('link', { name: 'Button' });
+
+    await expect(link).toHaveAttribute(
+      'href',
+      `http://localhost:${port}/?path=/docs/components-button--${suffix}`,
+    );
+    await expect(link).toHaveAttribute('data-link', 'docs');
+    await link.click();
+
+    await expect(page).toHaveURL(new RegExp(`path=/docs/components-button--${suffix}`));
+    await expect(preview.getByRole('heading', { name: /Overview$/ })).toBeVisible();
   });
 }
 

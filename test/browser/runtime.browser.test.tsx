@@ -6,8 +6,13 @@ import type { ComponentProps } from 'react';
 import { NAVIGATE_URL } from 'storybook/internal/core-events';
 import { addons, mockChannel } from 'storybook/preview-api';
 import { ThemeProvider, convert, themes } from 'storybook/theming';
-import { Anchor, Documentation } from '../../src/runtime.js';
-import type { LayoutProps, MarkdownDocument } from '../../src/runtime.js';
+import { Anchor, Documentation, SitemapPage } from '../../src/runtime.js';
+import type {
+  LayoutProps,
+  MarkdownDocument,
+  SitemapData,
+  SitemapProps,
+} from '../../src/runtime.js';
 import '../../src/styles.css';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -588,4 +593,115 @@ test('Anchor preserves explicit target and rel attributes', async () => {
   } finally {
     channel.off(NAVIGATE_URL, listener);
   }
+});
+
+test('SitemapPage renders nested groups, status chips, descriptions, uncategorized items, and navigates through the channel', async () => {
+  const navigations: string[] = [];
+  const listener = (url: string) => navigations.push(url);
+  const sitemap: SitemapData = {
+    title: 'Guides/Sitemap',
+    groups: [
+      {
+        label: 'Components',
+        field: 'category',
+        items: [
+          {
+            title: 'Toggle',
+            href: '?path=/docs/components-toggle--docs',
+            source: 'components/Toggle.metadata.md',
+            attached: true,
+            description: 'Switch between two states.',
+            tags: ['Components'],
+            metadata: { category: 'Components' },
+          },
+        ],
+        groups: [
+          {
+            label: 'Actions',
+            field: 'subcategory',
+            items: [
+              {
+                title: 'Button',
+                href: '?path=/docs/components-button--docs',
+                source: 'components/Button.metadata.md',
+                attached: true,
+                status: 'Stable',
+                tags: ['Components', 'Actions'],
+                metadata: { category: 'Components', subcategory: 'Actions', status: 'Stable' },
+              },
+            ],
+            groups: [],
+          },
+        ],
+      },
+    ],
+    uncategorized: {
+      label: 'Other',
+      items: [
+        {
+          title: 'Untitled',
+          source: 'components/Untitled.metadata.md',
+          attached: true,
+          tags: [],
+          metadata: {},
+        },
+      ],
+    },
+  };
+
+  channel.on(NAVIGATE_URL, listener);
+
+  try {
+    root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <ThemeProvider theme={convert(themes.light)}>
+          <SitemapPage sitemap={sitemap} />
+        </ThemeProvider>,
+      );
+    });
+
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Sitemap' })).toBeVisible();
+    await expect.element(page.getByRole('heading', { level: 2, name: 'Components' })).toBeVisible();
+    await expect.element(page.getByRole('heading', { level: 3, name: 'Actions' })).toBeVisible();
+    await expect.element(page.getByRole('heading', { level: 2, name: 'Other' })).toBeVisible();
+    await expect.element(page.getByText('Switch between two states.')).toBeVisible();
+    await expect.element(page.getByText('Untitled')).toBeVisible();
+    expect(container.querySelector('[data-status="Stable"]')?.textContent).toBe('Stable');
+
+    const button = page.getByRole('link', { name: 'Button' });
+
+    await expect.element(button).toHaveAttribute('data-link', 'docs');
+    expect(click(button.element())).toBe(true);
+    expect(navigations).toEqual(['?path=/docs/components-button--docs']);
+  } finally {
+    channel.off(NAVIGATE_URL, listener);
+  }
+});
+
+test('custom Sitemap presentation receives structured sitemap data', async () => {
+  const Sitemap = ({ sitemap }: SitemapProps) => (
+    <nav aria-label="Custom sitemap">
+      <h1>{sitemap.title}</h1>
+      <p>Groups: {sitemap.groups.map((group) => group.label).join(', ')}</p>
+    </nav>
+  );
+
+  root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <ThemeProvider theme={convert(themes.light)}>
+        <SitemapPage
+          sitemap={{
+            title: 'Index',
+            groups: [{ label: 'Guides', field: 'category', items: [], groups: [] }],
+          }}
+          presentation={{ Sitemap }}
+        />
+      </ThemeProvider>,
+    );
+  });
+
+  await expect.element(page.getByRole('navigation', { name: 'Custom sitemap' })).toBeVisible();
+  await expect.element(page.getByText('Groups: Guides')).toBeVisible();
 });

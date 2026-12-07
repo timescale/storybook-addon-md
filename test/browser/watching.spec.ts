@@ -208,3 +208,34 @@ test('development: manifests refresh additions, edits, associations and deletion
     await rm(file, { force: true });
   }
 });
+
+test('development: sitemap updates live when frontmatter tags change', async ({ page }) => {
+  const file = 'example/docs/Sitemap-live.md';
+
+  try {
+    await writeFile(
+      file,
+      '---\ntitle: Guides/Sitemap live\ncategory: Guides\nsubcategory: Live\n---\nLive item\n',
+    );
+    await page.goto('http://localhost:16006/iframe.html?id=sitemap--docs&viewMode=docs', {
+      waitUntil: 'domcontentloaded',
+    });
+
+    await expect(page.getByRole('heading', { level: 3, name: 'Live' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sitemap live' })).toBeVisible();
+
+    await writeFile(
+      file,
+      '---\ntitle: Guides/Sitemap live\ncategory: Components\nsubcategory: Actions\n---\nLive item\n',
+    );
+
+    await expect(page.getByRole('heading', { level: 3, name: 'Live' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Sitemap live' })).toBeVisible();
+
+    await rm(file);
+
+    await expect(page.getByRole('link', { name: 'Sitemap live' })).toHaveCount(0);
+  } finally {
+    await rm(file, { force: true });
+  }
+});

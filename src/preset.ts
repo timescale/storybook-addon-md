@@ -55,6 +55,33 @@ function settings(options: PresetOptions) {
     );
   }
 
+  const { sitemap } = options;
+
+  if (
+    sitemap !== undefined &&
+    typeof sitemap !== 'boolean' &&
+    (typeof sitemap !== 'object' ||
+      sitemap === null ||
+      Array.isArray(sitemap) ||
+      Object.keys(sitemap).some((key) => !['title', 'groupBy', 'uncategorized'].includes(key)) ||
+      (sitemap.title !== undefined &&
+        (typeof sitemap.title !== 'string' || !sitemap.title.trim())) ||
+      (sitemap.groupBy !== undefined &&
+        (!Array.isArray(sitemap.groupBy) ||
+          !sitemap.groupBy.length ||
+          sitemap.groupBy.some(
+            (field) => typeof field !== 'string' || !/^[a-z][a-z0-9_-]*$/.test(field),
+          ))) ||
+      (sitemap.uncategorized !== undefined &&
+        sitemap.uncategorized !== false &&
+        (typeof sitemap.uncategorized !== 'string' || !sitemap.uncategorized.trim())))
+  ) {
+    throw fail(
+      configDir,
+      'sitemap must be a boolean or an object with optional title, groupBy, and uncategorized options',
+    );
+  }
+
   if ('exclude' in options) {
     throw fail(
       configDir,
@@ -86,6 +113,7 @@ function settings(options: PresetOptions) {
     links: links
       ? { documents: links.documents ?? true, repository: links.repository?.replace(/\/+$/, '') }
       : undefined,
+    sitemap,
   };
 }
 

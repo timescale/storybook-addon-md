@@ -58,7 +58,7 @@ test('manifests preserve original source and only replace known generated pages'
     },
   };
   const before = structuredClone(manifests);
-  const result = JSON.parse(JSON.stringify(updateManifests(manifests, documents, config)));
+  const result = JSON.parse(JSON.stringify(await updateManifests(manifests, documents, config)));
 
   assert.deepEqual(manifests, before);
   assert.equal(result.docs.docs.guide.content, standalone);
@@ -79,7 +79,7 @@ test('manifests preserve original source and only replace known generated pages'
 
   const onlyAttached = JSON.parse(
     JSON.stringify(
-      updateManifests(
+      await updateManifests(
         manifests,
         documents.filter((document) => document.original === attached),
         config,
@@ -89,7 +89,7 @@ test('manifests preserve original source and only replace known generated pages'
 
   assert.equal(onlyAttached.components.components.button.docs.markdown.summary, undefined);
   assert.deepEqual(
-    updateManifests(
+    await updateManifests(
       { docs: { v: 1, docs: { guide: { mdx: { $ref: 'service.json' } } } } },
       documents,
       config,
@@ -140,4 +140,62 @@ test('manifest preset is opt-in and reuses the discovery session', async (t) => 
   );
 
   assert.equal(enabled.docs.docs.guide.content, '# Original');
+});
+
+test('manifests populate generated sitemap pages with structured Markdown', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'sbmd-manifest-sitemap-'));
+
+  t.onTestFinished(() => rm(root, { recursive: true, force: true }));
+  await mkdir(path.join(root, 'docs'));
+  await writeFile(
+    path.join(root, 'Button.stories.tsx'),
+    "export default { title: 'Components/Button' };\nexport const Primary = {};",
+  );
+  await writeFile(
+    path.join(root, 'Button.metadata.md'),
+    '---\ncategory: Components\nsubcategory: Actions\nstatus: Stable\ndescription: Trigger actions.\n---\n# Button\n',
+  );
+  await writeFile(path.join(root, 'docs/Loose.md'), '---\ntitle: Guides/Loose\n---\nLoose doc\n');
+
+  const config = {
+    root,
+    output: path.join(root, 'generated'),
+    patterns: ['**/*.md'],
+    tagFields: ['category', 'subcategory'],
+    sitemap: { title: 'Guides/Sitemap' },
+  };
+  const documents = await generate(config);
+  const manifests = {
+    docs: {
+      v: 0,
+      docs: {
+        sitemap: {
+          id: 'guides-sitemap--docs',
+          name: 'Docs',
+          title: 'Guides/Sitemap',
+          path: path.join(config.output, pageFile('sitemap')),
+          content: 'wrapper',
+        },
+      },
+    },
+  };
+  const result = JSON.parse(JSON.stringify(await updateManifests(manifests, documents, config)));
+
+  assert.equal(
+    result.docs.docs.sitemap.content,
+    [
+      '# Sitemap',
+      '',
+      '## Components',
+      '',
+      '### Actions',
+      '',
+      '- [Button](?path=/docs/components-button--docs) (Stable) - Trigger actions.',
+      '',
+      '## Uncategorized',
+      '',
+      '- [Loose](?path=/docs/guides-loose--docs)',
+      '',
+    ].join('\n'),
+  );
 });

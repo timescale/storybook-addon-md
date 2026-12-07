@@ -3,6 +3,12 @@ export interface LinkOptions {
   repository?: string;
 }
 
+export interface SitemapOptions {
+  title?: string;
+  groupBy?: string[];
+  uncategorized?: string | false;
+}
+
 export interface MarkdownOptions {
   tagFields?: string[];
   manifests?: boolean;
@@ -12,4 +18,5 @@ export interface MarkdownOptions {
   root?: string;
   presentation?: string;
   links?: LinkOptions;
+  sitemap?: boolean | SitemapOptions;
 }

@@ -338,7 +338,38 @@ export async function discover({ root, patterns, output, links, docsName }: Cont
   );
 }
 
-async function docsId(
+export const sidebarId = (title: string) =>
+  title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+export function fieldValues(metadata: Record<string, unknown>, field: string) {
+  const value = metadata[field];
+
+  return (Array.isArray(value) ? value : [value])
+    .filter((item): item is string => typeof item === 'string' && Boolean(item.trim()))
+    .map((item) => item.trim());
+}
+
+export async function readStoryMeta(
+  story: string,
+  cache: Map<string, Promise<{ id?: string; title?: string } | undefined>>,
+) {
+  if (!cache.has(story)) {
+    cache.set(
+      story,
+      import('storybook/internal/csf-tools')
+        .then(({ readCsf }) => readCsf(story, { makeTitle: (title) => title }))
+        .then((csf) => csf.parse().meta)
+        .catch(() => undefined),
+    );
+  }
+
+  return cache.get(story);
+}
+
+export async function docsId(
   document: { source: string; title: string; stories: string[] },
   root: string,
   docsName: string,
@@ -349,22 +380,37 @@ async function docsId(
   if (!document.stories.length) return toId(document.title, docsName);
 
   const [story] = document.stories;
-
-  if (!titles.has(story)) {
-    titles.set(
-      story,
-      import('storybook/internal/csf-tools')
-        .then(({ readCsf }) => readCsf(story, { makeTitle: (title) => title }))
-        .then((csf) => csf.parse().meta)
-        .catch(() => undefined),
-    );
-  }
-
-  const meta = await titles.get(story);
+  const meta = await readStoryMeta(story, titles);
 
   return meta?.title
     ? toId(meta.id ?? meta.title, docsName)
     : `story:${slash(path.relative(root, story))}`;
+}
+
+export async function pageTarget(
+  target: { title?: string; story?: string },
+  docsName: string,
+  titles: Map<string, Promise<{ id?: string; title?: string } | undefined>>,
+) {
+  const { toId } = await import('storybook/internal/csf');
+
+  if (!target.story) {
+    const title = target.title!;
+    return {
+      title: title.split('/').at(-1) ?? title,
+      href: `?path=/docs/${toId(title, docsName)}`,
+    };
+  }
+
+  const meta = await readStoryMeta(target.story, titles);
+  const title = meta?.title
+    ? (meta.title.split('/').at(-1) ?? meta.title)
+    : path.basename(target.story).replace(/\.stories\.[jt]sx?$/, '');
+
+  return {
+    title,
+    href: meta?.title ? `?path=/docs/${toId(meta.id ?? meta.title, docsName)}` : undefined,
+  };
 }
 
 async function linkResolver(

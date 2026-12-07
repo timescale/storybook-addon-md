@@ -2,7 +2,8 @@ import type { ContentOptions, DiscoveredDocument } from './content.js';
 import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { discover, fail, localFile, slash } from './content.js';
+import { discover, fail, localFile, sidebarId, slash } from './content.js';
+import { buildSitemap, resolveSitemapOptions } from './sitemap.js';
 
 const attribute = (value: string) =>
   value.replace(/[&"<>\r\n]/g, (character) => `&#${character.charCodeAt(0)};`);
@@ -54,8 +55,11 @@ export async function generate(options: ContentOptions) {
 
   const files = new Map<string, string>();
   const assets = new Map<string, Buffer>();
-  const groups = new Map<string, { title?: string; story?: string; documents: string[] }>();
-  const titles = new Set();
+  const groups = new Map<
+    string,
+    { title?: string; story?: string; documents: string[]; sources: DiscoveredDocument[] }
+  >();
+  const titles = new Set<string>();
 
   for (const document of documents) {
     for (const asset of document.assets) {
@@ -69,24 +73,26 @@ export async function generate(options: ContentOptions) {
     files.set(moduleName, documentModule(document, output));
 
     if (!document.stories.length) {
-      const sidebarId = document.title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '');
+      const normalized = sidebarId(document.title);
 
-      if (!sidebarId || titles.has(sidebarId))
+      if (!normalized || titles.has(normalized))
         throw fail(document.file, `duplicate or empty sidebar title: ${document.title}`);
 
-      titles.add(sidebarId);
-      groups.set(`doc:${document.source}`, { title: document.title, documents: [moduleName] });
+      titles.add(normalized);
+      groups.set(`doc:${document.source}`, {
+        title: document.title,
+        documents: [moduleName],
+        sources: [document],
+      });
     }
 
     for (const story of document.stories) {
       const key = `story:${slash(path.relative(root, story))}`;
 
-      if (!groups.has(key)) groups.set(key, { story, documents: [] });
+      if (!groups.has(key)) groups.set(key, { story, documents: [], sources: [] });
 
       groups.get(key)!.documents.push(moduleName);
+      groups.get(key)!.sources.push(document);
     }
   }
 
@@ -118,6 +124,51 @@ export async function generate(options: ContentOptions) {
     files.set(
       pageFile(key),
       `${imports.join('\n')}\n\n${meta}\n\n<Documentation documents={[${group.documents.map((_, index) => `document${index}`).join(', ')}]} attached={${Boolean(group.story)}} title={${JSON.stringify(group.title ?? '')}} tagFields={${JSON.stringify(options.tagFields ?? [])}}${presentation ? ' presentation={presentation}' : ''} />\n`,
+    );
+  }
+
+  const sitemapOptions = resolveSitemapOptions(options.sitemap, options.tagFields);
+
+  if (sitemapOptions) {
+    const normalized = sidebarId(sitemapOptions.title);
+
+    if (!normalized || titles.has(normalized)) {
+      throw fail(root, `duplicate or empty sitemap title: ${sitemapOptions.title}`);
+    }
+
+    titles.add(normalized);
+
+    const sitemapData = await buildSitemap(
+      [...groups.values()].map(({ title, story, sources }) => ({
+        title,
+        story,
+        documents: sources,
+      })),
+      sitemapOptions,
+      options,
+    );
+    const dataModule = `content-${id('sitemap')}.js`;
+
+    files.set(dataModule, `export default ${JSON.stringify(sitemapData)};\n`);
+
+    const imports = [
+      "import { Meta } from '@storybook/addon-docs/blocks';",
+      "import { SitemapPage } from '@tigerdata/storybook-addon-md/runtime';",
+      "import './status.js';",
+      "import '@tigerdata/storybook-addon-md/styles.css';",
+      `import sitemap from './${dataModule}';`,
+    ];
+
+    if (presentation)
+      imports.push(
+        `import * as presentation from ${JSON.stringify(specifier(output, presentation))};`,
+      );
+
+    if (stylesheet) imports.push(`import ${JSON.stringify(specifier(output, stylesheet))};`);
+
+    files.set(
+      pageFile('sitemap'),
+      `${imports.join('\n')}\n\n<Meta title="${attribute(sitemapOptions.title)}" />\n\n<SitemapPage sitemap={sitemap}${presentation ? ' presentation={presentation}' : ''} />\n`,
     );
   }
 

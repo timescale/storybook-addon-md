@@ -4,7 +4,15 @@ import { NAVIGATE_URL } from 'storybook/internal/core-events';
 import { addons } from 'storybook/preview-api';
 import type { StorybookTheme } from 'storybook/theming';
 import { useTheme } from 'storybook/theming';
-import type { MarkdownDocument, LayoutProps, Presentation } from './types.js';
+import type {
+  MarkdownDocument,
+  LayoutProps,
+  Presentation,
+  SitemapData,
+  SitemapGroup,
+  SitemapItem,
+  SitemapProps,
+} from './types.js';
 import {
   Markdown,
   Title,
@@ -15,7 +23,15 @@ import {
   HeadersMdx,
 } from '@storybook/addon-docs/blocks';
 
-export type { MarkdownDocument, LayoutProps, Presentation } from './types.js';
+export type {
+  MarkdownDocument,
+  LayoutProps,
+  Presentation,
+  SitemapData,
+  SitemapGroup,
+  SitemapItem,
+  SitemapProps,
+} from './types.js';
 
 const calloutLabels = {
   note: 'Note',
@@ -178,22 +194,10 @@ export function DefaultLayout({
   );
 }
 
-export function Documentation({
-  documents,
-  title,
-  attached = false,
-  presentation = {},
-  tagFields = [],
-}: {
-  documents: MarkdownDocument[];
-  title: string;
-  attached?: boolean;
-  presentation?: Presentation;
-  tagFields?: string[];
-}) {
-  const theme = useTheme() as StorybookTheme;
+function themeDefaults(theme: StorybookTheme): CSSProperties {
   const dark = theme.base === 'dark';
-  const defaults = {
+
+  return {
     '--sbmd-native-color': theme.color.defaultText,
     '--sbmd-native-link-color': theme.color.secondary,
     '--sbmd-native-font-family': theme.typography.fonts.base,
@@ -208,6 +212,101 @@ export function Documentation({
     '--sbmd-native-callout-warning-color': dark ? theme.color.warning : theme.color.warningText,
     '--sbmd-native-callout-caution-color': dark ? theme.color.negative : theme.color.negativeText,
   } as CSSProperties;
+}
+
+function SitemapList({ items }: { items: SitemapItem[] }) {
+  return (
+    <ul className="storybook-addon-md-sitemap-list">
+      {items.map((item) => (
+        <li
+          className="storybook-addon-md-sitemap-item"
+          key={`${item.attached ? 'story' : 'doc'}:${item.href ?? item.source}:${item.title}`}
+        >
+          {item.href ? <Anchor href={item.href}>{item.title}</Anchor> : <span>{item.title}</span>}
+          {item.status && (
+            <span className="storybook-addon-md-tag" data-status={item.status}>
+              {item.status}
+            </span>
+          )}
+          {item.description && (
+            <p className="storybook-addon-md-sitemap-description">{item.description}</p>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SitemapSection({ group, depth }: { group: SitemapGroup; depth: number }) {
+  const Heading = `h${Math.min(depth + 2, 6)}` as 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+
+  return (
+    <section className="storybook-addon-md-sitemap-group" data-sitemap-field={group.field}>
+      <Heading>{group.label}</Heading>
+      {group.items.length > 0 && <SitemapList items={group.items} />}
+      {group.groups.map((child) => (
+        <SitemapSection key={`${child.field}:${child.label}`} group={child} depth={depth + 1} />
+      ))}
+    </section>
+  );
+}
+
+export function DefaultSitemap({ sitemap }: SitemapProps) {
+  const heading = sitemap.title.split('/').at(-1) ?? sitemap.title;
+
+  return (
+    <>
+      <div className="storybook-addon-md-title">
+        <h1>{heading}</h1>
+      </div>
+
+      <div className="storybook-addon-md storybook-addon-md-sitemap">
+        {sitemap.groups.map((group) => (
+          <SitemapSection key={`${group.field}:${group.label}`} group={group} depth={0} />
+        ))}
+
+        {sitemap.uncategorized && sitemap.uncategorized.items.length > 0 && (
+          <section className="storybook-addon-md-sitemap-group" data-sitemap-uncategorized="">
+            <h2>{sitemap.uncategorized.label}</h2>
+            <SitemapList items={sitemap.uncategorized.items} />
+          </section>
+        )}
+      </div>
+    </>
+  );
+}
+
+export function SitemapPage({
+  sitemap,
+  presentation = {},
+}: {
+  sitemap: SitemapData;
+  presentation?: Presentation;
+}) {
+  const theme = useTheme() as StorybookTheme;
+  const Sitemap = presentation.Sitemap ?? DefaultSitemap;
+
+  return (
+    <div className="storybook-addon-md-page" style={themeDefaults(theme)}>
+      <Sitemap sitemap={sitemap} />
+    </div>
+  );
+}
+
+export function Documentation({
+  documents,
+  title,
+  attached = false,
+  presentation = {},
+  tagFields = [],
+}: {
+  documents: MarkdownDocument[];
+  title: string;
+  attached?: boolean;
+  presentation?: Presentation;
+  tagFields?: string[];
+}) {
+  const theme = useTheme() as StorybookTheme;
   const Layout = presentation.Layout ?? DefaultLayout;
   const Renderer = presentation.MarkdownRenderer ?? DefaultMarkdownRenderer;
   const first = documents[0];
@@ -222,7 +321,7 @@ export function Documentation({
   ) : null;
 
   return (
-    <div className="storybook-addon-md-page" style={defaults}>
+    <div className="storybook-addon-md-page" style={themeDefaults(theme)}>
       <Layout
         documents={documents}
         title={title}
