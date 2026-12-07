@@ -1,6 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import type { StorybookConfig } from '@storybook/react-vite';
-import type { MarkdownOptions } from '@tigerdata/storybook-addon-md';
+import markdown, { type MarkdownOptions } from '@tigerdata/storybook-addon-md';
 
 export const markdownOptions = {
   patterns: ['docs/**/*.md', 'components/**/*.md', '!docs/drafts/**'],
@@ -14,13 +14,7 @@ export const markdownOptions = {
 const config: StorybookConfig = {
   framework: '@storybook/react-vite',
   stories: ['../components/*.stories.tsx', '../docs/*.mdx'],
-  addons: [
-    '@storybook/addon-docs',
-    {
-      name: '@tigerdata/storybook-addon-md',
-      options: markdownOptions,
-    },
-  ],
+  addons: ['@storybook/addon-docs', markdown(markdownOptions)],
   typescript: { reactDocgen: 'react-docgen-typescript' },
 
   viteFinal: (config) => ({

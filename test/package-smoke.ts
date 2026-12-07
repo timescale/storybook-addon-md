@@ -63,6 +63,8 @@ try {
         target: 'ES2022',
         module: 'ESNext',
         moduleResolution: 'Bundler',
+        skipLibCheck: true,
+        strict: true,
       },
       include: ['components', '.storybook', '.storybook-mcp'],
     }),
@@ -88,7 +90,12 @@ try {
       `
     import assert from 'node:assert/strict';
     import { readFile } from 'node:fs/promises';
+    import markdown from '@tigerdata/storybook-addon-md';
     import { parseMarkdown, readMarkdown, resolveStoryAssociations } from '@tigerdata/storybook-addon-md/node';
+    assert.deepEqual(markdown({ patterns: ['docs/**/*.md'] }), {
+      name: '@tigerdata/storybook-addon-md',
+      options: { patterns: ['docs/**/*.md'] },
+    });
     const document = await readMarkdown('components/Button.metadata.md', process.cwd());
     assert.equal(document.original, await readFile(document.file, 'utf8'));
     assert.equal(document.metadata.status, 'Stable');
@@ -100,6 +107,7 @@ try {
     ],
     { cwd: project },
   );
+  await run(['x', 'tsc', '--noEmit'], project);
   await run(['x', 'storybook', 'build', '-c', '.storybook-mcp', '--disable-telemetry'], project);
 
   const { entries } = JSON.parse(

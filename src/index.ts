@@ -20,3 +20,15 @@ export interface MarkdownOptions {
   links?: LinkOptions;
   sitemap?: boolean | SitemapOptions;
 }
+
+export interface MarkdownAddonConfig {
+  name: '@tigerdata/storybook-addon-md';
+  options: MarkdownOptions;
+}
+
+export default function storybookAddonMd(options: MarkdownOptions): MarkdownAddonConfig {
+  return {
+    name: '@tigerdata/storybook-addon-md',
+    options,
+  };
+}

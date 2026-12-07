@@ -26,25 +26,23 @@ Add the addon after `@storybook/addon-docs` in `.storybook/main.ts`:
 
 ```ts
 import type { StorybookConfig } from '@storybook/react-vite';
+import markdown from '@tigerdata/storybook-addon-md';
 
 const config: StorybookConfig = {
   framework: '@storybook/react-vite',
   stories: ['../src/**/*.stories.@(ts|tsx|js|jsx)'],
   addons: [
     '@storybook/addon-docs',
-    {
-      name: '@tigerdata/storybook-addon-md',
-      options: {
-        patterns: ['src/**/*.md', 'docs/**/*.md', '!docs/private/**'],
-      },
-    },
+    markdown({
+      patterns: ['src/**/*.md', 'docs/**/*.md', '!docs/private/**'],
+    }),
   ],
 };
 
 export default config;
 ```
 
-Keep Markdown globs in the addon’s `patterns` and story globs in Storybook’s `stories`. Add `storybook-markdown-generated/` to `.gitignore`.
+You can also pass the plain `{ name: '@tigerdata/storybook-addon-md', options }` object directly if you prefer. Keep Markdown globs in the addon’s `patterns` and story globs in Storybook’s `stories`. Add `storybook-markdown-generated/` to `.gitignore`.
 
 ## Write documentation
 
@@ -169,19 +167,18 @@ Globs and customization paths start from your project folder (the parent of `.st
 ### Docs names and metadata tags
 
 ```ts
+import markdown from '@tigerdata/storybook-addon-md';
+
 const config: StorybookConfig = {
   framework: '@storybook/react-vite',
   docs: { defaultName: 'Reference' },
   stories: ['../src/**/*.stories.@(ts|tsx|js|jsx)', '../docs/**/*.mdx'],
   addons: [
     '@storybook/addon-docs',
-    {
-      name: '@tigerdata/storybook-addon-md',
-      options: {
-        patterns: ['src/**/*.md', 'docs/**/*.md'],
-        tagFields: ['category', 'subcategory'],
-      },
-    },
+    markdown({
+      patterns: ['src/**/*.md', 'docs/**/*.md'],
+      tagFields: ['category', 'subcategory'],
+    }),
   ],
 };
 ```
@@ -193,17 +190,14 @@ const config: StorybookConfig = {
 Set `sitemap: true` or pass an options object to generate a Storybook Docs page that lists every discovered Markdown page (standalone and attached) grouped by frontmatter fields:
 
 ```ts
-{
-  name: '@tigerdata/storybook-addon-md',
-  options: {
-    patterns: ['src/**/*.md', 'docs/**/*.md'],
-    tagFields: ['category', 'subcategory'],
-    sitemap: {
-      title: 'Guides/Sitemap',
-      uncategorized: 'Uncategorized',
-    },
+markdown({
+  patterns: ['src/**/*.md', 'docs/**/*.md'],
+  tagFields: ['category', 'subcategory'],
+  sitemap: {
+    title: 'Guides/Sitemap',
+    uncategorized: 'Uncategorized',
   },
-}
+});
 ```
 
 | Field           | Default                                   | Behavior                                                                              |
@@ -219,16 +213,13 @@ Fields in `groupBy` nest in order. A page that sets a parent field but omits a d
 By default every relative link is bundled as an asset, so a link to another Markdown file opens its raw source. Set `links` to rewrite relative links instead:
 
 ```ts
-{
-  name: '@tigerdata/storybook-addon-md',
-  options: {
-    patterns: ['src/**/*.md', 'docs/**/*.md'],
-    links: {
-      documents: true,
-      repository: 'https://github.com/acme/design-system/blob/main',
-    },
+markdown({
+  patterns: ['src/**/*.md', 'docs/**/*.md'],
+  links: {
+    documents: true,
+    repository: 'https://github.com/acme/design-system/blob/main',
   },
-}
+});
 ```
 
 | Field        | Default | Behavior                                                                                                       |
@@ -280,13 +271,10 @@ const config: StorybookConfig = {
   addons: [
     '@storybook/addon-docs',
     '@storybook/addon-mcp',
-    {
-      name: '@tigerdata/storybook-addon-md',
-      options: {
-        patterns: ['src/**/*.md', 'docs/**/*.md'],
-        manifests: true,
-      },
-    },
+    markdown({
+      patterns: ['src/**/*.md', 'docs/**/*.md'],
+      manifests: true,
+    }),
   ],
 };
 ```
