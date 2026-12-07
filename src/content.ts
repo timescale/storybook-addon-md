@@ -1,5 +1,6 @@
 import type { Link, Image, Definition, Root } from 'mdast';
 import type { LinkOptions, MarkdownOptions } from './index.js';
+import type { CompiledSchemaRule, SchemaOption } from './schema.js';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { glob } from 'tinyglobby';
@@ -8,7 +9,28 @@ import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkStringify from 'remark-stringify';
+import { compileSchema, validateFrontmatter as runFrontmatterSchema } from './schema.js';
 import { visit } from 'unist-util-visit';
+
+export interface ReadMarkdownOptions {
+  schema?: SchemaOption;
+}
+
+export async function validateFrontmatter(
+  metadata: Frontmatter,
+  source: string,
+  schema: SchemaOption,
+  relativeSource?: string,
+): Promise<Frontmatter> {
+  const validated = await runFrontmatterSchema(metadata, source, schema, relativeSource ?? source);
+
+  if (validated !== metadata) {
+    assertJsonSerializable(validated, source);
+    validateBuiltInFrontmatter(validated, source);
+  }
+
+  return validated;
+}
 
 export interface ContentOptions extends MarkdownOptions {
   root: string;
@@ -105,6 +127,12 @@ export function parseMarkdown(
     throw fail(source, 'frontmatter must be a mapping');
   }
 
+  validateBuiltInFrontmatter(metadata, source);
+
+  return { body: normalized.slice(closing.index + closing[0].length).replace(/^\n/, ''), metadata };
+}
+
+function validateBuiltInFrontmatter(metadata: Frontmatter, source: string) {
   for (const key of Object.keys(metadata)) {
     if (!/^[a-z][a-z0-9_-]*$/.test(key))
       throw fail(source, `frontmatter keys must be lowercase: ${key}`);
@@ -133,8 +161,6 @@ export function parseMarkdown(
       throw fail(source, 'stories must be a relative path or a non-empty array of relative paths');
     }
   }
-
-  return { body: normalized.slice(closing.index + closing[0].length).replace(/^\n/, ''), metadata };
 }
 
 export async function resolveStoryAssociations(file: string, metadata: Frontmatter, root: string) {
@@ -271,7 +297,14 @@ export function patternRoot(root: string, pattern: string) {
   return path.resolve(root, base || '.');
 }
 
-export async function discover({ root, patterns, output, links, docsName }: ContentOptions) {
+export async function discover({
+  root,
+  patterns,
+  output,
+  links,
+  docsName,
+  schema,
+}: ContentOptions) {
   if (
     !Array.isArray(patterns) ||
     !patterns.length ||
@@ -302,12 +335,17 @@ export async function discover({ root, patterns, output, links, docsName }: Cont
     ],
   });
 
+  const compiledSchema = compileSchema(schema, root);
   const documents = await Promise.all(
     files
       .sort()
       .filter((file) => file.endsWith('.md'))
       .map(async (file) => {
-        const { original, body, metadata, stories } = await readMarkdown(file, root);
+        const { original, body, metadata, stories } = await readMarkdownWithSchema(
+          file,
+          root,
+          compiledSchema,
+        );
 
         return {
           file,
@@ -441,7 +479,27 @@ async function linkResolver(
   };
 }
 
-export async function readMarkdown(file: string, root: string) {
+function assertJsonSerializable(metadata: Frontmatter, source: string) {
+  try {
+    JSON.stringify(metadata, (_, value) => {
+      if (typeof value === 'number' && !Number.isFinite(value))
+        throw new Error('metadata numbers must be finite');
+
+      return value;
+    });
+  } catch (error) {
+    throw fail(
+      source,
+      `invalid frontmatter: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+async function readMarkdownWithSchema(
+  file: string,
+  root: string,
+  schema?: SchemaOption | CompiledSchemaRule[],
+) {
   root = path.resolve(root);
   file = path.resolve(root, file);
 
@@ -450,8 +508,25 @@ export async function readMarkdown(file: string, root: string) {
   await localFile(file, root, file, 'Markdown file');
 
   const original = await readFile(file, 'utf8');
-  const { body, metadata } = parseMarkdown(original, file);
+  const parsed = parseMarkdown(original, file);
+  let metadata = parsed.metadata;
+
+  if (schema) {
+    const relative = slash(path.relative(root, file));
+    const validated = await runFrontmatterSchema(metadata, file, schema, relative);
+
+    if (validated !== metadata) {
+      assertJsonSerializable(validated, file);
+      validateBuiltInFrontmatter(validated, file);
+      metadata = validated;
+    }
+  }
+
   const stories = await resolveStoryAssociations(file, metadata, root);
 
-  return { file, original, body, metadata, stories };
+  return { file, original, body: parsed.body, metadata, stories };
+}
+
+export async function readMarkdown(file: string, root: string, options?: ReadMarkdownOptions) {
+  return readMarkdownWithSchema(file, root, options?.schema);
 }

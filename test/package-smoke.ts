@@ -91,7 +91,7 @@ try {
     import assert from 'node:assert/strict';
     import { readFile } from 'node:fs/promises';
     import markdown from '@tigerdata/storybook-addon-md';
-    import { parseMarkdown, readMarkdown, resolveStoryAssociations } from '@tigerdata/storybook-addon-md/node';
+    import { parseMarkdown, readMarkdown, resolveStoryAssociations, validateFrontmatter } from '@tigerdata/storybook-addon-md/node';
     assert.deepEqual(markdown({ patterns: ['docs/**/*.md'] }), {
       name: '@tigerdata/storybook-addon-md',
       options: { patterns: ['docs/**/*.md'] },
@@ -103,6 +103,25 @@ try {
     assert.deepEqual(await resolveStoryAssociations(document.file, document.metadata, process.cwd()), document.stories);
     assert.deepEqual(parseMarkdown(document.original, document.file).metadata, document.metadata);
     assert.throws(() => parseMarkdown('---\\ntags: invalid\\n---', 'invalid.md'), /tags must be/);
+    const statusSchema = {
+      '~standard': {
+        version: 1,
+        vendor: 'smoke',
+        validate(value) {
+          return value?.status === 'Stable'
+            ? { value }
+            : { issues: [{ message: 'Expected Stable', path: ['status'] }] };
+        },
+      },
+    };
+    assert.deepEqual(
+      (await readMarkdown('components/Button.metadata.md', process.cwd(), { schema: statusSchema })).metadata,
+      document.metadata,
+    );
+    await assert.rejects(
+      validateFrontmatter({ status: 'Draft' }, 'invalid.md', statusSchema),
+      /frontmatter schema validation failed: status: Expected Stable/,
+    );
   `,
     ],
     { cwd: project },

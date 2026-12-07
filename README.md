@@ -148,17 +148,18 @@ Invalid frontmatter, missing or ambiguous story references, and missing local as
 
 ## Configuration
 
-| Option         | Default                        | Purpose                                                          |
-| -------------- | ------------------------------ | ---------------------------------------------------------------- |
-| `patterns`     | Required                       | Markdown globs; prefix with `!` to exclude files.                |
-| `root`         | `..`                           | Project folder, resolved from the Storybook config directory.    |
-| `generatedDir` | `storybook-markdown-generated` | Disposable output folder under the working directory.            |
-| `stylesheet`   | None                           | Custom stylesheet path.                                          |
-| `manifests`    | `false`                        | Include original Markdown in Storybook documentation manifests.  |
-| `tagFields`    | `[]`                           | Additional frontmatter fields displayed as tags.                 |
-| `presentation` | None                           | Module exporting `Layout`, `MarkdownRenderer`, and/or `Sitemap`. |
-| `links`        | None                           | Rewrite relative links to Docs pages and repository files.       |
-| `sitemap`      | None                           | Generate a Docs sitemap page grouped by frontmatter fields.      |
+| Option         | Default                        | Purpose                                                                                                   |
+| -------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `patterns`     | Required                       | Markdown globs; prefix with `!` to exclude files.                                                         |
+| `root`         | `..`                           | Project folder, resolved from the Storybook config directory.                                             |
+| `generatedDir` | `storybook-markdown-generated` | Disposable output folder under the working directory.                                                     |
+| `stylesheet`   | None                           | Custom stylesheet path.                                                                                   |
+| `manifests`    | `false`                        | Include original Markdown in Storybook documentation manifests.                                           |
+| `tagFields`    | `[]`                           | Additional frontmatter fields displayed as tags.                                                          |
+| `presentation` | None                           | Module exporting `Layout`, `MarkdownRenderer`, and/or `Sitemap`.                                          |
+| `links`        | None                           | Rewrite relative links to Docs pages and repository files.                                                |
+| `sitemap`      | None                           | Generate a Docs sitemap page grouped by frontmatter fields.                                               |
+| `schema`       | None                           | Validate frontmatter with a [Standard Schema](https://standardschema.dev) validator or glob-scoped rules. |
 
 Globs and customization paths start from your project folder (the parent of `.storybook` by default). Keep the config and local files inside that folder. Restart Storybook after changing options.
 
@@ -231,6 +232,37 @@ Rendered links behave correctly without a click handler in your Layout. Docs lin
 
 Fragments and query strings are preserved. Attached documents link to their story file's Docs page using the CSF `title`; when the story file has no explicit title, the link falls back to the `story:<path>` key and will not resolve until a title is set. Images and image reference definitions remain bundled assets, and manifests keep the original Markdown. Relative links to files outside root, or to missing files, still fail the build. Without `links`, behavior is unchanged.
 
+### Frontmatter validation
+
+Set `schema` to validate parsed frontmatter with any [Standard Schema v1](https://standardschema.dev) validator (such as Zod, Valibot, or ArkType). Pass one schema for every discovered Markdown file, or an array of `{ match, schema }` rules to target specific paths:
+
+```ts
+import markdown from '@tigerdata/storybook-addon-md';
+import { z } from 'zod';
+
+const componentSchema = z.object({
+  component: z.string().min(1),
+  category: z.string().min(1),
+  status: z.enum(['Stable', 'Beta', 'Deprecated']),
+  description: z.string().min(1),
+});
+
+const guideSchema = z.object({
+  title: z.string().min(1),
+  description: z.string().min(1),
+});
+
+markdown({
+  patterns: ['src/**/*.metadata.md', 'docs/**/*.md'],
+  schema: [
+    { match: 'src/**/*.metadata.md', schema: componentSchema },
+    { match: ['docs/**/*.md', '!docs/drafts/**'], schema: guideSchema },
+  ],
+});
+```
+
+Rules match against paths relative to `root` and support negative globs prefixed with `!`. Every matching rule runs in order, passing its output to the next rule. Files that match no rule skip schema validation. Schema transforms and defaults apply to the metadata used for sidebar titles, story associations, tags, sitemaps, and rendering; the original source in manifests stays unchanged. Built-in frontmatter checks (lowercase keys, `title`, `status`, `tags`, `stories`, and JSON-serializable values) still apply before and after schema validation.
+
 ### Node parsing and CI checks
 
 Use the Node-only `@tigerdata/storybook-addon-md/node` export. It shares discovery's parser and story resolution without loading Storybook or browser code:
@@ -240,22 +272,24 @@ import {
   readMarkdown,
   parseMarkdown,
   resolveStoryAssociations,
+  validateFrontmatter,
 } from '@tigerdata/storybook-addon-md/node';
 
 const root = process.cwd();
-const document = await readMarkdown('src/Button.metadata.md', root);
+const document = await readMarkdown('src/Button.metadata.md', root, { schema });
 
 if (!document.body.includes('## When to use')) {
   throw new Error(`${document.file}: missing When to use section`);
 }
 
 const parsed = parseMarkdown('---\ntags: [Actions]\n---\n## Overview', 'virtual.md');
+const metadata = await validateFrontmatter(parsed.metadata, 'virtual.md', schema);
 const stories = await resolveStoryAssociations(document.file, document.metadata, root);
 ```
 
-`readMarkdown(file, root)` accepts a root-relative or absolute `.md` path and returns `{ file, original, body, metadata, stories }`. `file` and resolved `stories` are absolute paths. `original` is the complete unchanged source; `body` excludes frontmatter and normalizes BOM/CRLF just as discovery does.
+`readMarkdown(file, root, options?)` accepts a root-relative or absolute `.md` path and optional `{ schema }`, returning `{ file, original, body, metadata, stories }`. `file` and resolved `stories` are absolute paths. `original` is the complete unchanged source; `body` excludes frontmatter and normalizes BOM/CRLF just as discovery does.
 
-`parseMarkdown(text, source)` returns `{ body, metadata }` and validates YAML, lowercase keys, title, tags, status, and story-reference value shapes. `source` labels errors. `resolveStoryAssociations(file, metadata, root)` takes parsed metadata and absolute paths, checks relative references, the four supported story extensions, file existence and root boundaries, and missing or ambiguous `.metadata.md` siblings. Explicit references take precedence. These functions throw source-specific errors; consumers can add their own template checks using `body` and metadata.
+`parseMarkdown(text, source)` returns `{ body, metadata }` and validates YAML, lowercase keys, title, tags, status, and story-reference value shapes. `source` labels errors. `validateFrontmatter(metadata, source, schema, relativeSource?)` runs a Standard Schema validator or rule array against parsed metadata and re-checks built-in frontmatter invariants. `resolveStoryAssociations(file, metadata, root)` takes parsed metadata and absolute paths, checks relative references, the four supported story extensions, file existence and root boundaries, and missing or ambiguous `.metadata.md` siblings. Explicit references take precedence. These functions throw source-specific errors; consumers can add their own template checks using `body` and metadata.
 
 This is not a separate validation framework. These functions do not check local assets, duplicate sidebar titles, or whether stories match the consuming Storybook's globs; discovery/build still performs the relevant integration checks. Filesystem dependencies are confined to Node entry points, never the runtime export.
 

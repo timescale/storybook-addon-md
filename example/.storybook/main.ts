@@ -1,6 +1,34 @@
 import tailwindcss from '@tailwindcss/vite';
 import type { StorybookConfig } from '@storybook/react-vite';
-import markdown, { type MarkdownOptions } from '@tigerdata/storybook-addon-md';
+import markdown, {
+  type MarkdownOptions,
+  type StandardSchemaV1,
+} from '@tigerdata/storybook-addon-md';
+
+const allowedStatuses = new Set(['Stable', 'Beta', 'Deprecated']);
+
+const componentMetadataSchema: StandardSchemaV1<unknown, Record<string, unknown>> = {
+  '~standard': {
+    version: 1,
+    vendor: 'example',
+    validate(value) {
+      const data = value as Record<string, unknown>;
+      const issues: StandardSchemaV1.Issue[] = [];
+
+      if (typeof data.component !== 'string' || !data.component.trim()) {
+        issues.push({ message: 'must be a non-empty string', path: ['component'] });
+      }
+      if (typeof data.status !== 'string' || !allowedStatuses.has(data.status)) {
+        issues.push({
+          message: `must be one of ${[...allowedStatuses].join(', ')}`,
+          path: ['status'],
+        });
+      }
+
+      return issues.length ? { issues } : { value: data };
+    },
+  },
+};
 
 export const markdownOptions = {
   patterns: ['docs/**/*.md', 'components/**/*.md', '!docs/drafts/**'],
@@ -9,6 +37,7 @@ export const markdownOptions = {
   tagFields: ['category', 'subcategory'],
   sitemap: { title: 'Sitemap' },
   links: { repository: 'https://github.com/timescale/storybook-addon-md/blob/main/example' },
+  schema: [{ match: 'components/**/*.metadata.md', schema: componentMetadataSchema }],
 } satisfies MarkdownOptions;
 
 const config: StorybookConfig = {
