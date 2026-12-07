@@ -217,7 +217,7 @@ test('development: sitemap updates live when frontmatter tags change', async ({ 
       file,
       '---\ntitle: Guides/Sitemap live\ncategory: Guides\nsubcategory: Live\n---\nLive item\n',
     );
-    await page.goto('http://localhost:16006/iframe.html?id=guides-sitemap--docs&viewMode=docs', {
+    await page.goto('http://localhost:16006/iframe.html?id=sitemap--docs&viewMode=docs', {
       waitUntil: 'domcontentloaded',
     });
 

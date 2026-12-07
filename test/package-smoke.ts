@@ -108,7 +108,7 @@ try {
 
   for (const id of [
     'guides-introduction--reference',
-    'guides-sitemap--reference',
+    'sitemap--reference',
     'components-button--reference',
     'components-toggle--reference',
   ]) {
@@ -128,7 +128,7 @@ try {
     await readFile(path.join(project, 'docs/Introduction.md'), 'utf8'),
   );
   assert(
-    staticDocs.docs['guides-sitemap--reference'].content.includes(
+    staticDocs.docs['sitemap--reference'].content.includes(
       '- [Button](?path=/docs/components-button--reference) (Stable)',
     ),
   );

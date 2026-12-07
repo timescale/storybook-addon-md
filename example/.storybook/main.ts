@@ -7,7 +7,7 @@ export const markdownOptions = {
   generatedDir: 'example-markdown-generated',
   stylesheet: '.storybook/markdown.css',
   tagFields: ['category', 'subcategory'],
-  sitemap: { title: 'Guides/Sitemap' },
+  sitemap: { title: 'Sitemap' },
   links: { repository: 'https://github.com/timescale/storybook-addon-md/blob/main/example' },
 } satisfies MarkdownOptions;
 

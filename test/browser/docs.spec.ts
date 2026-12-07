@@ -183,7 +183,7 @@ for (const [mode, port] of [
 
     await expect(page.getByRole('checkbox', { name: 'Enable notifications' })).toBeChecked();
 
-    await open('guides-sitemap--docs');
+    await open('sitemap--docs');
 
     await expect(page.getByRole('heading', { level: 1, name: 'Sitemap' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Components' })).toBeVisible();
@@ -333,7 +333,7 @@ for (const [mode, port, suffix] of [
   });
 
   test(`${mode}: sitemap links open the target Docs page in the manager`, async ({ page }) => {
-    await page.goto(`http://localhost:${port}/?path=/docs/guides-sitemap--${suffix}`, {
+    await page.goto(`http://localhost:${port}/?path=/docs/sitemap--${suffix}`, {
       waitUntil: 'domcontentloaded',
     });
 
