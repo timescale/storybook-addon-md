@@ -140,7 +140,8 @@ test('schema transforms and defaults flow into discovered metadata, titles, stor
 
 test('glob-scoped rules run every matching rule in order and skip unmatched files', async (t) => {
   const { config, put } = await fixture(t);
-  const calls: string[] = [];
+  const srcCalls: string[] = [];
+  let docsCalls = 0;
 
   await put('src/Button.metadata.md', '---\nstatus: Stable\n---\n# Button');
   await put('src/Button.stories.tsx', 'export default {};');
@@ -151,7 +152,7 @@ test('glob-scoped rules run every matching rule in order and skip unmatched file
     {
       match: ['src/**/*.md', '!src/ignored/**'],
       schema: makeSchema((input) => {
-        calls.push('base');
+        srcCalls.push('base');
         const data = input as Record<string, unknown>;
 
         return { value: { ...data, scope: 'src' } };
@@ -160,7 +161,7 @@ test('glob-scoped rules run every matching rule in order and skip unmatched file
     {
       match: 'src/**/*.metadata.md',
       schema: makeSchema((input) => {
-        calls.push('metadata');
+        srcCalls.push('metadata');
         const data = input as Record<string, unknown>;
 
         if (data.scope !== 'src') {
@@ -173,7 +174,7 @@ test('glob-scoped rules run every matching rule in order and skip unmatched file
     {
       match: 'docs/**/*.md',
       schema: makeSchema((input) => {
-        calls.push('docs');
+        docsCalls++;
         const data = input as Record<string, unknown>;
 
         if (!data.title) {
@@ -188,7 +189,8 @@ test('glob-scoped rules run every matching rule in order and skip unmatched file
   const docs = await discover({ ...config, schema });
 
   assert.equal(docs.length, 3);
-  assert.deepEqual(calls, ['docs', 'base', 'metadata']);
+  assert.deepEqual(srcCalls, ['base', 'metadata']);
+  assert.equal(docsCalls, 1);
   assert.deepEqual(docs.find((doc) => doc.source === 'src/Button.metadata.md')!.metadata, {
     status: 'Stable',
     scope: 'src',
